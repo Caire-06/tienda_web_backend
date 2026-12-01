@@ -39,6 +39,7 @@ public class DataInitializer implements CommandLineRunner {
     private final PedidoRepository pedidoRepository;
     private final ProveedorRepository proveedorRepository;
     private final EntradaRepository entradaRepository;
+    private final ComprobantePedidoRepository comprobanteRepository;
     private final com.utp.tienda.modelos.servicios.ProductoService productoService;
     private final PasswordEncryptionStrategy encryptionStrategy;
 
@@ -65,6 +66,7 @@ public class DataInitializer implements CommandLineRunner {
                            PedidoRepository pedidoRepository,
                            ProveedorRepository proveedorRepository,
                            EntradaRepository entradaRepository,
+                           ComprobantePedidoRepository comprobanteRepository,
                            com.utp.tienda.modelos.servicios.ProductoService productoService,
                            @Qualifier("sha256Strategy") PasswordEncryptionStrategy encryptionStrategy) {
         this.paisRepository = paisRepository;
@@ -84,6 +86,7 @@ public class DataInitializer implements CommandLineRunner {
         this.pedidoRepository = pedidoRepository;
         this.proveedorRepository = proveedorRepository;
         this.entradaRepository = entradaRepository;
+        this.comprobanteRepository = comprobanteRepository;
         this.productoService = productoService;
         this.encryptionStrategy = encryptionStrategy;
     }
@@ -332,6 +335,29 @@ public class DataInitializer implements CommandLineRunner {
                 System.out.println(">>> [Hibernate] Ventas y Comprobantes de prueba inicializados en PostgreSQL.");
             }
         }
+
+        // 8. Completar serie/correlativo/fechaEmision en comprobantes existentes que no los tengan
+        for (ComprobantePedido cp : comprobanteRepository.findAll()) {
+            boolean cambio = false;
+            if (cp.getSerie() == null || cp.getSerie().isBlank()) {
+                cp.setSerie("Factura".equalsIgnoreCase(cp.getTipo()) ? "F001" : "B001");
+                cambio = true;
+            }
+            if (cp.getCorrelativo() == null || cp.getCorrelativo().isBlank()) {
+                long sig = comprobanteRepository.countBySerie(cp.getSerie());
+                cp.setCorrelativo(String.format("%06d", Math.max(1, sig)));
+                cambio = true;
+            }
+            if (cp.getFechaEmision() == null) {
+                cp.setFechaEmision(cp.getPedido() != null && cp.getPedido().getFecha() != null
+                        ? cp.getPedido().getFecha()
+                        : LocalDateTime.now());
+                cambio = true;
+            }
+            if (cambio) {
+                comprobanteRepository.save(cp);
+            }
+        }
     }
 
     private record DetalleDemo(Integer productoId, String nombre, BigDecimal precio, int cantidad, String imagen) {}
@@ -380,6 +406,11 @@ public class DataInitializer implements CommandLineRunner {
         ComprobantePedido comp = new ComprobantePedido();
         comp.setPedido(p);
         comp.setTipo(tipoComp);
+        String serie = "Factura".equalsIgnoreCase(tipoComp) ? "F001" : "B001";
+        long sig = comprobanteRepository.countBySerie(serie) + 1;
+        comp.setSerie(serie);
+        comp.setCorrelativo(String.format("%06d", sig));
+        comp.setFechaEmision(fecha);
         comp.setDocumento(doc);
         comp.setNombreRazonSocial(cliente);
         comp.setDireccionFiscal("Av. Principal 456, Lima");
