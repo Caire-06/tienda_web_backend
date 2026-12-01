@@ -5,8 +5,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
@@ -14,8 +12,8 @@ import java.util.List;
 public record CrearProductoDTO(
         @NotBlank @Size(max = 200) String nombre,
         @Size(max = 50) String categoria,
-        @NotNull @Positive BigDecimal precio,
-        @NotNull @Min(0) Integer stock,
+        @DecimalMin(value = "0", message = "El precio no puede ser negativo") BigDecimal precio,
+        @Min(0) Integer stock,
         @Size(max = 300) String imagen,
         @Size(max = 500) String descripcion,
         @Min(0) Integer vendidos,

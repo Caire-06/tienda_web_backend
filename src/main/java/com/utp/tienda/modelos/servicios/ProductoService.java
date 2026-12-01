@@ -149,8 +149,8 @@ public class ProductoService {
         Producto p = new Producto();
         p.setNombre(dto.nombre());
         p.setCategoria(dto.categoria());
-        p.setPrecio(dto.precio());
-        p.setStock(dto.stock());
+        p.setPrecio(dto.precio() != null ? dto.precio() : BigDecimal.ZERO);
+        p.setStock(dto.stock() != null ? dto.stock() : 0);
         p.setVendidos(0);
         p.setImagen(dto.imagen());
         p.setDescripcion(dto.descripcion());
