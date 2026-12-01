@@ -59,11 +59,12 @@ public class EntradaMercaderiaService {
         List<DetalleEntrada> lineas = new ArrayList<>();
         if (dto.items() != null) {
             for (ItemEntradaDTO item : dto.items()) {
-                Producto producto = productos.findById(item.idProducto())
+                Producto producto = productos.findByIdConBloqueo(item.idProducto())
                         .orElseThrow(() -> new IllegalArgumentException("Producto no encontrado: " + item.idProducto()));
                 int cantidad = item.cantidad() != null ? item.cantidad() : 0;
                 if (cantidad <= 0) throw new IllegalArgumentException("La cantidad debe ser mayor a cero");
-                BigDecimal costo = item.costoUnitario() != null ? item.costoUnitario() : BigDecimal.ZERO;
+                BigDecimal costo = item.costoUnitario();
+                if (costo == null || costo.signum() <= 0 || costo.stripTrailingZeros().scale() > 2) throw new IllegalArgumentException("El costo de compra debe ser positivo y tener hasta dos decimales");
 
                 Proveedor proveedor = null;
                 if (item.idProveedor() != null) {
@@ -82,6 +83,8 @@ public class EntradaMercaderiaService {
                 detalle.setNombre(producto.getNombre());
                 detalle.setCostoUnitario(costo);
                 detalle.setCantidad(cantidad);
+                detalle.setGuia(item.guia());
+                detalle.setFactura(item.factura());
                 lineas.add(detalle);
             }
         }
@@ -103,9 +106,24 @@ public class EntradaMercaderiaService {
                 .map(this::mapear);
     }
 
+    /** Listado completo de compras registradas (cabeceras de entrada + sus líneas). */
+    @Transactional(readOnly = true)
+    public List<EntradaDTO> todas() {
+        return entradas.findAllByOrderByFechaDesc().stream()
+                .map(this::mapear)
+                .toList();
+    }
+
+    /** Listado paginado de compras registradas. */
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<EntradaDTO> todasPaginado(org.springframework.data.domain.Pageable pageable) {
+        return entradas.findAllByOrderByFechaDesc(pageable)
+                .map(this::mapear);
+    }
+
     private EntradaDTO mapear(Entrada e) {
         List<ItemEntradaDTO> items = e.getDetalles().stream()
-                .map(d -> new ItemEntradaDTO(d.getProductoId(), d.getProveedorId(), d.getCantidad(), d.getCostoUnitario()))
+                .map(d -> new ItemEntradaDTO(d.getProductoId(), d.getProveedorId(), d.getCantidad(), d.getCostoUnitario(), d.getGuia(), d.getFactura()))
                 .toList();
         return new EntradaDTO(e.getIdEntrada(), e.getFecha() != null ? e.getFecha().toString() : "", items);
     }
