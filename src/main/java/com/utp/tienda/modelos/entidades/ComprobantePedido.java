@@ -2,6 +2,7 @@ package com.utp.tienda.modelos.entidades;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "comprobantes_pedido")
@@ -18,6 +19,15 @@ public class ComprobantePedido {
 
     @Column(name = "tipo", nullable = false, length = 20)
     private String tipo;
+
+    @Column(name = "serie", length = 10)
+    private String serie;
+
+    @Column(name = "correlativo", length = 20)
+    private String correlativo;
+
+    @Column(name = "fecha_emision")
+    private LocalDateTime fechaEmision;
 
     @Column(name = "documento", nullable = false, length = 20)
     private String documento;
@@ -47,6 +57,15 @@ public class ComprobantePedido {
 
     public String getTipo() { return tipo; }
     public void setTipo(String tipo) { this.tipo = tipo; }
+
+    public String getSerie() { return serie; }
+    public void setSerie(String serie) { this.serie = serie; }
+
+    public String getCorrelativo() { return correlativo; }
+    public void setCorrelativo(String correlativo) { this.correlativo = correlativo; }
+
+    public LocalDateTime getFechaEmision() { return fechaEmision; }
+    public void setFechaEmision(LocalDateTime fechaEmision) { this.fechaEmision = fechaEmision; }
 
     public String getDocumento() { return documento; }
     public void setDocumento(String documento) { this.documento = documento; }

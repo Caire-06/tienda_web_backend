@@ -9,4 +9,5 @@ import java.util.Optional;
 @Repository
 public interface ComprobantePedidoRepository extends JpaRepository<ComprobantePedido, Integer> {
     Optional<ComprobantePedido> findFirstByDocumentoOrderByIdComprobanteDesc(String documento);
+    long countBySerie(String serie);
 }

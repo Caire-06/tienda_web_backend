@@ -1,6 +1,7 @@
 package com.utp.tienda.modelos.servicios;
 
 import com.utp.tienda.modelos.entidades.*;
+import com.utp.tienda.modelos.repositorios.ComprobantePedidoRepository;
 import com.utp.tienda.modelos.repositorios.PedidoRepository;
 import com.utp.tienda.modelos.repositorios.ProductoRepository;
 import com.utp.tienda.modelos.repositorios.UsuarioRepository;
@@ -26,12 +27,15 @@ public class PedidoService {
     private final UsuarioRepository usuarios;
     private final PerfilService perfilService;
     private final ProductoRepository productos;
+    private final ComprobantePedidoRepository comprobantes;
 
-    public PedidoService(PedidoRepository pedidos, UsuarioRepository usuarios, PerfilService perfilService, ProductoRepository productos) {
+    public PedidoService(PedidoRepository pedidos, UsuarioRepository usuarios, PerfilService perfilService,
+                         ProductoRepository productos, ComprobantePedidoRepository comprobantes) {
         this.pedidos = pedidos;
         this.usuarios = usuarios;
         this.perfilService = perfilService;
         this.productos = productos;
+        this.comprobantes = comprobantes;
     }
 
     @Transactional
@@ -140,6 +144,11 @@ public class PedidoService {
             ComprobantePedido comp = new ComprobantePedido();
             comp.setPedido(pedido);
             comp.setTipo(c.tipo());
+            String serie = "Factura".equalsIgnoreCase(c.tipo()) ? "F001" : "B001";
+            long siguiente = comprobantes.countBySerie(serie) + 1;
+            comp.setSerie(serie);
+            comp.setCorrelativo(String.format("%06d", siguiente));
+            comp.setFechaEmision(pedido.getFecha() != null ? pedido.getFecha() : LocalDateTime.now());
             comp.setDocumento(c.documento());
             comp.setNombreRazonSocial(c.nombreRazonSocial());
             comp.setDireccionFiscal(c.direccion());
@@ -277,7 +286,14 @@ public class PedidoService {
         ComprobanteDTO comp = null;
         if (p.getComprobante() != null) {
             ComprobantePedido c = p.getComprobante();
-            comp = new ComprobanteDTO(c.getTipo(), c.getDocumento(), c.getNombreRazonSocial(), c.getDireccionFiscal(), c.getSubtotal(), c.getIgv(), c.getTotal());
+            String fechaEmision = c.getFechaEmision() != null
+                    ? c.getFechaEmision().format(FECHA_ISO_FMT)
+                    : (p.getFecha() != null ? p.getFecha().format(FECHA_ISO_FMT) : null);
+            comp = new ComprobanteDTO(
+                    c.getTipo(), c.getDocumento(), c.getNombreRazonSocial(), c.getDireccionFiscal(),
+                    c.getSubtotal(), c.getIgv(), c.getTotal(),
+                    c.getSerie(), c.getCorrelativo(), fechaEmision
+            );
         }
         String fecha = p.getFecha() != null ? p.getFecha().format(FECHA_ISO_FMT) : "";
         String fechaProc = p.getFechaProcesando() != null ? p.getFechaProcesando().format(FECHA_ISO_FMT) : null;

@@ -11,6 +11,7 @@ public record ItemEntradaDTO(
         @NotNull Integer idProveedor,
         @NotNull @Min(1) Integer cantidad,
         @NotNull BigDecimal costoUnitario,
+        BigDecimal precioVenta,
         String guia,
         String factura
 ) {}

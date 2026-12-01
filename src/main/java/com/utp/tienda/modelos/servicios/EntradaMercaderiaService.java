@@ -76,6 +76,17 @@ public class EntradaMercaderiaService {
                 int stockActual = producto.getStock() != null ? producto.getStock() : 0;
                 producto.setStock(stockActual + cantidad);
 
+                // Si se indica precio de venta en la entrada (obligatorio para productos recién creados sin PVP), se actualiza.
+                if (item.precioVenta() != null) {
+                    if (item.precioVenta().signum() <= 0 || item.precioVenta().stripTrailingZeros().scale() > 2) {
+                        throw new IllegalArgumentException("El precio de venta debe ser mayor a cero y tener hasta dos decimales");
+                    }
+                    producto.setPrecio(item.precioVenta());
+                    producto.setFechaActualizacion(LocalDateTime.now());
+                } else if (producto.getPrecio() == null || producto.getPrecio().signum() <= 0) {
+                    throw new IllegalArgumentException("El producto aún no tiene precio de venta; ingresa el Precio de Venta (S/) en esta entrada");
+                }
+
                 DetalleEntrada detalle = new DetalleEntrada();
                 detalle.setEntrada(entrada);
                 detalle.setProveedor(proveedor);
@@ -123,7 +134,15 @@ public class EntradaMercaderiaService {
 
     private EntradaDTO mapear(Entrada e) {
         List<ItemEntradaDTO> items = e.getDetalles().stream()
-                .map(d -> new ItemEntradaDTO(d.getProductoId(), d.getProveedorId(), d.getCantidad(), d.getCostoUnitario(), d.getGuia(), d.getFactura()))
+                .map(d -> new ItemEntradaDTO(
+                        d.getProductoId(),
+                        d.getProveedorId(),
+                        d.getCantidad(),
+                        d.getCostoUnitario(),
+                        d.getProducto() != null ? d.getProducto().getPrecio() : null,
+                        d.getGuia(),
+                        d.getFactura()
+                ))
                 .toList();
         return new EntradaDTO(e.getIdEntrada(), e.getFecha() != null ? e.getFecha().toString() : "", items);
     }
