@@ -37,6 +37,8 @@ public class DataInitializer implements CommandLineRunner {
     private final DireccionRepository direccionRepository;
     private final ProductoRepository productoRepository;
     private final PedidoRepository pedidoRepository;
+    private final ProveedorRepository proveedorRepository;
+    private final EntradaRepository entradaRepository;
     private final com.utp.tienda.modelos.servicios.ProductoService productoService;
     private final PasswordEncryptionStrategy encryptionStrategy;
 
@@ -61,6 +63,8 @@ public class DataInitializer implements CommandLineRunner {
                            DireccionRepository direccionRepository,
                            ProductoRepository productoRepository,
                            PedidoRepository pedidoRepository,
+                           ProveedorRepository proveedorRepository,
+                           EntradaRepository entradaRepository,
                            com.utp.tienda.modelos.servicios.ProductoService productoService,
                            @Qualifier("sha256Strategy") PasswordEncryptionStrategy encryptionStrategy) {
         this.paisRepository = paisRepository;
@@ -78,6 +82,8 @@ public class DataInitializer implements CommandLineRunner {
         this.direccionRepository = direccionRepository;
         this.productoRepository = productoRepository;
         this.pedidoRepository = pedidoRepository;
+        this.proveedorRepository = proveedorRepository;
+        this.entradaRepository = entradaRepository;
         this.productoService = productoService;
         this.encryptionStrategy = encryptionStrategy;
     }
@@ -256,18 +262,57 @@ public class DataInitializer implements CommandLineRunner {
             }
         }
 
-        // 6. Catálogo de Productos Inicial en Base de Datos
+        // 6. Proveedor y Catálogo de Productos Inicial en Base de Datos (Kardex vía Entradas)
+        Proveedor proveedorBase = proveedorRepository.findByRuc("20212301465")
+                .orElseGet(() -> {
+                    Proveedor prov = new Proveedor();
+                    prov.setNombre("Grupo Deltron S.A.");
+                    prov.setRuc("20212301465");
+                    prov.setContacto("Carlos Mendoza");
+                    prov.setTelefono("+51 (01) 415-0100");
+                    prov.setEmail("ventas@deltron.com.pe");
+                    prov.setDireccion("Av. Manuel Gómez 245, Lince, Lima");
+                    prov.setActivo(true);
+                    prov.setFechaCreacion(LocalDateTime.now());
+                    prov.setFechaActualizacion(LocalDateTime.now());
+                    return proveedorRepository.save(prov);
+                });
+
         boolean catalogoNuevo = productoRepository.count() == 0;
         if (catalogoNuevo) {
             productoService.registrarProductosIniciales();
+            if (adminGuardado != null && entradaRepository.count() == 0) {
+                Entrada entradaInicial = new Entrada();
+                entradaInicial.setFecha(LocalDateTime.now().minusDays(15));
+                entradaInicial.setUsuario(adminGuardado);
+                List<DetalleEntrada> lineas = new ArrayList<>();
+                int idx = 1;
+                for (Producto prod : productoRepository.findAll()) {
+                    int stock = prod.getStock() != null ? prod.getStock() : 0;
+                    if (stock <= 0) continue;
+                    DetalleEntrada det = new DetalleEntrada();
+                    det.setEntrada(entradaInicial);
+                    det.setProveedor(proveedorBase);
+                    det.setProducto(prod);
+                    det.setNombre(prod.getNombre());
+                    det.setCantidad(stock);
+                    det.setCostoUnitario(prod.getPrecio().multiply(new BigDecimal("0.75")).setScale(2, java.math.RoundingMode.HALF_UP));
+                    det.setFactura("F001-" + String.format("%06d", idx));
+                    det.setGuia("T001-" + String.format("%06d", idx));
+                    lineas.add(det);
+                    idx++;
+                }
+                entradaInicial.setDetalles(lineas);
+                entradaRepository.save(entradaInicial);
+            }
         }
 
         // 7. Ventas / Pedidos Iniciales en Base de Datos
         if (catalogoNuevo && pedidoRepository.count() == 0 && adminGuardado != null) {
             {
-                Producto p1 = productoRepository.findByNombre("Mouse Logitech G502 HERO").orElseThrow();
-                Producto p2 = productoRepository.findByNombre("Audífonos Sony WH-1000XM4").orElseThrow();
-                Producto p5 = productoRepository.findByNombre("Samsung Galaxy A55 5G 8GB / 128GB").orElseThrow();
+                Producto p1 = productoRepository.findByNombre("Mouse Logitech G502 HERO Cableado").orElseThrow();
+                Producto p2 = productoRepository.findByNombre("Audífonos Sony WH-1000XM4 ANC").orElseThrow();
+                Producto p5 = productoRepository.findByNombre("Samsung Galaxy A55 5G 8GB / 256GB").orElseThrow();
 
                 // Pedido 1
                 crearPedidoDemo(adminGuardado, "VTA-001", "María Torres", "73214569", "Boleta",
